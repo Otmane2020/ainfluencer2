@@ -47,8 +47,12 @@ const IMAGE_ENGINES = [
   { id: "/reve/text-to-image", label: "Reve", description: "Versatile creative exploration" },
 ];
 
+const DOP_TURBO_ENDPOINT = "/v1/image2video/dop";
+const DOP_TURBO_MODEL = "dop-turbo";
+const DOP_TURBO_DURATION = 5;
+
 const VIDEO_ENGINES = [
-  { id: "/higgsfield-ai/dop/standard", label: "DoP", description: "Cinematic product motion" },
+  { id: DOP_TURBO_ENDPOINT, label: "DoP Turbo", description: "Official product motion — highest product fidelity" },
   { id: "/bytedance/seedance/v1/pro/image-to-video", label: "Seedance Pro", description: "Expressive image animation" },
   { id: "/kling-video/v2.1/pro/image-to-video", label: "Kling v2.1 Pro", description: "Alternative motion engine" },
 ];
@@ -59,30 +63,74 @@ const MOTION_RECIPES = [
     title: "Product Reveal",
     eyebrow: "Best seller",
     description: "Premium controlled reveal for an ad or product page.",
-    prompt: "Premium product reveal. Preserve the exact product identity and geometry. Smooth controlled camera push-in, subtle parallax, realistic lighting, restrained motion, no text overlays, no object morphing.",
+    prompt: "Camera move only: smooth, controlled slow push-in toward the product with subtle parallax. Keep the existing set, lighting and styling exactly as in the source image. No scene change, no new objects, no text overlays.",
   },
   {
     id: "luxury-orbit",
     title: "Luxury Orbit",
     eyebrow: "Premium",
     description: "Slow high-end camera movement around the product.",
-    prompt: "Luxury commercial product shot. Preserve product identity. Slow elegant orbital camera movement, premium studio lighting, subtle reflections, polished advertising aesthetic, stable geometry, no text.",
+    prompt: "Camera move only: slow, elegant partial orbit around the product with a steady horizon. Keep the existing set, lighting and styling exactly as in the source image. No scene change, no new objects, no text overlays.",
   },
   {
     id: "social-hook",
     title: "Social Hook",
     eyebrow: "Reels / TikTok",
     description: "Faster movement with a stronger opening beat.",
-    prompt: "Short-form social product ad. Preserve the product. Strong visual hook in the opening moment, energetic but controlled camera movement, crisp commercial lighting, modern Reels and TikTok pacing, no generated text.",
+    prompt: "Camera move only: snappy opening beat then a controlled push-in with a slight lateral drift, modern short-form pacing. Keep the existing set, lighting and styling exactly as in the source image. No scene change, no new objects, no text overlays.",
   },
   {
     id: "macro-detail",
     title: "Macro Detail",
     eyebrow: "Beauty / jewelry",
     description: "Close-up movement for materials and product details.",
-    prompt: "Macro commercial product detail. Preserve materials, logo placement and geometry. Slow macro camera slide, shallow depth of field, realistic highlights, premium detail photography, subtle motion only.",
+    prompt: "Camera move only: slow macro slide across the product surface with shallow depth of field. Keep the existing set, lighting and styling exactly as in the source image. No scene change, no new objects, no text overlays.",
   },
 ];
+
+const PRODUCT_LOCK_BLOCK = [
+  "PRODUCT FIDELITY — STRICT:",
+  "The uploaded source image is the absolute ground truth.",
+  "Keep the exact product identity, silhouette, dimensions and proportions, geometry, colors, textures and materials, seams, buttons, hardware, labels, printed text, logo placement, packaging and the exact number of parts.",
+  "Do not redesign, morph, warp, melt, stretch, recolor, retexture, replace, add or remove parts, invent details, change branding, or change any readable text.",
+  "Only camera motion, subtle parallax, reflection and lighting changes, and physically plausible micro-motion around the product are allowed unless the user instruction explicitly asks otherwise.",
+  "The FIRST FRAME must visually match the uploaded source image.",
+].join(" ");
+
+export function buildMotionPrompt(options: {
+  userDirection: string;
+  recipePrompt: string;
+  productLock: boolean;
+}) {
+  const parts: string[] = [];
+  const direction = options.userDirection.trim();
+  if (direction) parts.push(`USER INSTRUCTION — HIGHEST PRIORITY: ${direction}`);
+  if (options.productLock) parts.push(PRODUCT_LOCK_BLOCK);
+  if (options.recipePrompt) parts.push(`SECONDARY MOTION AND STYLE GUIDANCE: ${options.recipePrompt}`);
+  return parts.join("\n\n");
+}
+
+export function buildMotionPayload(options: {
+  endpoint: string;
+  prompt: string;
+  imageUrl: string;
+  duration: number;
+}) {
+  const image = options.imageUrl.trim();
+  if (options.endpoint === DOP_TURBO_ENDPOINT) {
+    return {
+      model: DOP_TURBO_MODEL,
+      prompt: options.prompt,
+      input_images: [{ type: "image_url", image_url: image }],
+    } as Record<string, unknown>;
+  }
+  return {
+    prompt: options.prompt,
+    duration: options.duration,
+    image_url: image,
+  } as Record<string, unknown>;
+}
+
 
 const VISUAL_RECIPES = [
   {
@@ -184,7 +232,9 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
   const [motionRecipe, setMotionRecipe] = useState(MOTION_RECIPES[0].id);
   const [motionDirection, setMotionDirection] = useState("");
   const [videoEngine, setVideoEngine] = useState(VIDEO_ENGINES[0].id);
-  const [duration, setDuration] = useState(5);
+  const [duration, setDuration] = useState(DOP_TURBO_DURATION);
+  const [productLock, setProductLock] = useState(true);
+
   const [motionStatus, setMotionStatus] = useState("");
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [serverMotionCredits, setServerMotionCredits] = useState<number | null>(null);
@@ -219,7 +269,10 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
     [visualRecipe],
   );
 
-  const estimatedMotionCredits = serverMotionCredits ?? getProductMotionCreditCost(duration, "720p");
+  const isDopTurbo = videoEngine === DOP_TURBO_ENDPOINT;
+  const effectiveDuration = isDopTurbo ? DOP_TURBO_DURATION : duration;
+  const estimatedMotionCredits = serverMotionCredits ?? getProductMotionCreditCost(effectiveDuration, "720p");
+
   const visualCredits = getProductVisualCreditCost(resolution);
   const voiceCredits = voiceEnabled ? getVoiceoverCreditCost(voiceText.trim().length) : 0;
   const totalMotionCredits = estimatedMotionCredits + voiceCredits;
@@ -289,13 +342,19 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
       await assertBackendReady("higgsfield-generate");
       if (voiceEnabled) await assertBackendReady("clipmotion-voice");
 
-      const prompt = [selectedMotionRecipe.prompt, motionDirection.trim()].filter(Boolean).join(" ");
+      const prompt = buildMotionPrompt({
+        userDirection: motionDirection,
+        recipePrompt: selectedMotionRecipe.prompt,
+        productLock,
+      });
+      const payload = buildMotionPayload({
+        endpoint: videoEngine,
+        prompt,
+        imageUrl,
+        duration: effectiveDuration,
+      });
       const quote = await supabase.functions.invoke("higgsfield-generate", {
-        body: {
-          action: "quote",
-          endpoint: videoEngine,
-          payload: { prompt, duration, image_url: imageUrl.trim() },
-        },
+        body: { action: "quote", endpoint: videoEngine, payload },
       });
       if (quote.error) throw new Error(await functionErrorMessage(quote.error));
       const exactMotionCredits = Number(quote.data?.credits || estimatedMotionCredits);
@@ -303,7 +362,7 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
       const required = exactMotionCredits + voiceCredits;
       if (balance < required) throw new Error(`You need ${required} credits but your balance is ${balance}.`);
 
-      return { prompt, exactMotionCredits, required };
+      return { prompt, payload, exactMotionCredits, required };
     } catch (caught) {
       showBlocked(caught instanceof Error ? caught.message : "Preflight failed");
       return null;
@@ -321,15 +380,12 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
     try {
       const result = await generate({
         endpoint: videoEngine,
-        payload: {
-          prompt: ready.prompt,
-          duration,
-          image_url: imageUrl.trim(),
-        },
+        payload: ready.payload,
         onProgress: setMotionStatus,
         timeoutMs: 600_000,
-        save: { type: "video", prompt: ready.prompt, model: videoEngine, duration },
+        save: { type: "video", prompt: ready.prompt, model: videoEngine, duration: effectiveDuration },
       });
+
 
       if (!result.video?.url) throw new Error("Motion provider returned no video file.");
       setVideoUrl(result.video.url);
@@ -559,22 +615,36 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
                         </button>
                       ))}
                     </div>
+                    <div className="mt-4 flex items-start justify-between gap-4 rounded-2xl border border-primary/30 bg-primary/5 p-4">
+                      <div>
+                        <p className="text-sm font-semibold">Product Lock</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Preserve exact shape, colors, materials, logo and packaging.</p>
+                      </div>
+                      <Switch checked={productLock} onCheckedChange={setProductLock} />
+                    </div>
+
                     <div className="mt-4">
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <Label>Creative direction (optional)</Label>
                         <ProjectPromptButton mode="motion" imageUrl={imageUrl} onPromptGenerated={setMotionDirection} />
                       </div>
                       <Textarea value={motionDirection} onChange={(event) => setMotionDirection(event.target.value)} placeholder="Optional direction: warm sunset, slower push-in, keep the logo readable…" rows={3} />
+                      <p className="mt-2 text-[11px] text-muted-foreground">Your instruction is sent first, with the highest priority.</p>
                     </div>
 
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                       <div>
                         <Label>Clip duration</Label>
-                        <Select value={String(duration)} onValueChange={(value) => { setDuration(Number(value)); setServerMotionCredits(null); }}>
-                          <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
-                          <SelectContent>{DURATIONS.map((seconds) => <SelectItem key={seconds} value={String(seconds)}>{seconds} seconds</SelectItem>)}</SelectContent>
-                        </Select>
+                        {isDopTurbo ? (
+                          <div className="mt-2 flex h-10 items-center rounded-md border border-border bg-muted/30 px-3 text-sm text-muted-foreground">5s · fidelity optimized</div>
+                        ) : (
+                          <Select value={String(duration)} onValueChange={(value) => { setDuration(Number(value)); setServerMotionCredits(null); }}>
+                            <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                            <SelectContent>{DURATIONS.map((seconds) => <SelectItem key={seconds} value={String(seconds)}>{seconds} seconds</SelectItem>)}</SelectContent>
+                          </Select>
+                        )}
                       </div>
+
                       <details className="rounded-xl border border-border p-3">
                         <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium"><SlidersHorizontal className="h-4 w-4" /> Advanced engine</summary>
                         <div className="mt-3">
@@ -582,7 +652,7 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>{VIDEO_ENGINES.map((engine) => <SelectItem key={engine.id} value={engine.id}>{engine.label}</SelectItem>)}</SelectContent>
                           </Select>
-                          <p className="mt-2 text-[11px] text-muted-foreground">DoP is the default product-motion route.</p>
+                          <p className="mt-2 text-[11px] text-muted-foreground">DoP Turbo is the default product-motion route. Seedance and Kling are alternatives.</p>
                         </div>
                       </details>
                     </div>
@@ -614,7 +684,10 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
                     )}
                   </section>
 
-                  <CreditQuote credits={totalMotionCredits} label={voiceEnabled ? `${duration}s motion + voice` : `${duration}s product motion`} />
+                  <p className="text-[11px] text-muted-foreground">For the most faithful result, use a clean product photo and keep motion subtle.</p>
+
+                  <CreditQuote credits={totalMotionCredits} label={voiceEnabled ? `${effectiveDuration}s motion + voice` : `${effectiveDuration}s product motion`} />
+
 
                   {!subscription.isSubscribed ? (
                     <Button size="lg" className="w-full gap-2" onClick={() => setShowPaywall(true)}>Choose a plan <ArrowRight className="h-4 w-4" /></Button>
