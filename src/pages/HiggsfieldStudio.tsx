@@ -559,10 +559,14 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
                         </button>
                       ))}
                     </div>
-                    <div className="relative mt-4">
-                      <Textarea value={motionDirection} onChange={(event) => setMotionDirection(event.target.value)} placeholder="Optional direction: warm sunset, slower push-in, keep the logo readable…" rows={3} className="pr-12" />
-                      <div className="absolute right-1 top-1"><ProjectPromptButton mode="motion" onPromptGenerated={setMotionDirection} /></div>
+                    <div className="mt-4">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <Label>Creative direction (optional)</Label>
+                        <ProjectPromptButton mode="motion" imageUrl={imageUrl} onPromptGenerated={setMotionDirection} />
+                      </div>
+                      <Textarea value={motionDirection} onChange={(event) => setMotionDirection(event.target.value)} placeholder="Optional direction: warm sunset, slower push-in, keep the logo readable…" rows={3} />
                     </div>
+
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                       <div>
                         <Label>Clip duration</Label>
@@ -595,9 +599,10 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
                     {voiceEnabled && (
                       <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="mt-4 grid gap-4">
                         <div>
-                          <div className="flex items-center justify-between"><Label>Voiceover script</Label><span className="text-[11px] text-muted-foreground">{voiceText.length.toLocaleString()} / 12,000</span></div>
+                          <div className="flex flex-wrap items-center justify-between gap-2"><Label>Voiceover script</Label><div className="flex items-center gap-2"><span className="text-[11px] text-muted-foreground">{voiceText.length.toLocaleString()} / 12,000</span><ProjectPromptButton mode="voice" onPromptGenerated={(text) => setVoiceText(text.slice(0, 12000))} /></div></div>
                           <Textarea className="mt-2" value={voiceText} onChange={(event) => setVoiceText(event.target.value.slice(0, 12000))} placeholder="Meet the product designed to turn every scroll into attention…" rows={4} />
                         </div>
+
                         <div>
                           <Label>Voice</Label>
                           <Select value={voice} onValueChange={setVoice}>
@@ -675,9 +680,10 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
                   </div>
 
                   <div>
-                    <Label>Product / campaign details</Label>
-                    <div className="relative mt-2"><Textarea value={visualDirection} onChange={(event) => setVisualDirection(event.target.value)} placeholder="Describe the product, material, background and campaign mood…" rows={4} className="pr-12" /><div className="absolute right-1 top-1"><ProjectPromptButton mode="image" onPromptGenerated={setVisualDirection} /></div></div>
+                    <div className="flex flex-wrap items-center justify-between gap-2"><Label>Product / campaign details</Label><ProjectPromptButton mode="image" onPromptGenerated={setVisualDirection} /></div>
+                    <Textarea className="mt-2" value={visualDirection} onChange={(event) => setVisualDirection(event.target.value)} placeholder="Describe the product, material, background and campaign mood…" rows={4} />
                   </div>
+
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div><Label>Format</Label><Select value={aspect} onValueChange={setAspect}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{ASPECTS.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
@@ -688,7 +694,7 @@ const HiggsfieldStudio = ({ defaultTab = "product-motion" }: Props) => {
                     <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium"><SlidersHorizontal className="h-4 w-4" /> Advanced controls</summary>
                     <div className="mt-4 grid gap-4 sm:grid-cols-2">
                       <div><Label>Engine</Label><Select value={imageEngine} onValueChange={setImageEngine}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{IMAGE_ENGINES.map((engine) => <SelectItem key={engine.id} value={engine.id}>{engine.label}</SelectItem>)}</SelectContent></Select></div>
-                      <div><Label>Negative prompt</Label><Input className="mt-2" value={negativePrompt} onChange={(event) => setNegativePrompt(event.target.value)} placeholder="watermark, blurry…" /></div>
+                      <div><div className="flex flex-wrap items-center justify-between gap-2"><Label>Negative prompt</Label><ProjectPromptButton mode="negative" imageUrl={imageUrl} onPromptGenerated={setNegativePrompt} /></div><Input className="mt-2" value={negativePrompt} onChange={(event) => setNegativePrompt(event.target.value)} placeholder="watermark, blurry…" /></div>
                     </div>
                   </details>
 
