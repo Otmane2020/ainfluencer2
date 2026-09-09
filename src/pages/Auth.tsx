@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Mail, Lock, User, ArrowRight, Loader2 } from "lucide-react";
 import { z } from "zod";
 
@@ -28,8 +29,10 @@ const Auth = () => {
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [forgotPasswordSent, setForgotPasswordSent] = useState(false);
+  const [pendingUserId, setPendingUserId] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isSubscribed, isLoading: subLoading } = useSubscription();
 
   // Exchange OAuth hash for session when returning from provider
   useEffect(() => {
@@ -43,23 +46,17 @@ const Auth = () => {
   useEffect(() => {
     let isMounted = true;
 
-    const checkAndRedirect = async (_userId: string) => {
-      if (!isMounted) return;
-      // No free trial: users must pick and pay for a plan first.
-      navigate("/choose-plan", { replace: true });
-    };
-
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (session?.user) {
-          setTimeout(() => checkAndRedirect(session.user.id), 0);
+          setPendingUserId(session.user.id);
         }
       }
     );
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
-        checkAndRedirect(session.user.id);
+        setPendingUserId(session.user.id);
       } else {
         if (isMounted) setIsCheckingSession(false);
       }
@@ -70,6 +67,16 @@ const Auth = () => {
       subscription.unsubscribe();
     };
   }, [navigate]);
+
+  // Once we know a user is signed in, wait for subscription status then route:
+  // - No active plan  -> /choose-plan (pay before using the studio)
+  // - Active plan    -> /dashboard (already a paying customer)
+  useEffect(() => {
+    if (!pendingUserId || subLoading) return;
+
+    const target = isSubscribed ? "/dashboard" : "/choose-plan";
+    navigate(target, { replace: true });
+  }, [pendingUserId, subLoading, isSubscribed, navigate]);
 
   // Show loading screen while checking existing session to prevent flash
   if (isCheckingSession) {
