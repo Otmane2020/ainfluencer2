@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import ProductMotionLandingPage from "@/pages/ProductMotionLandingPage";
+import LandingPage from "@/pages/LandingPage";
 
-const title = "ClipMotion — Turn Product Photos into AI Motion Clips";
+const title = "ClipMotion — AI Image & Video Generator for Cinematic Content";
 const description =
-  "Create product visuals and short AI motion clips from a product photo or prompt. Built for Reels, TikTok, ads and e-commerce creative.";
+  "Turn prompts into cinematic AI images and videos with Soul, Reve, DoP, Kling and Seedance. Create HD visuals and motion clips in one studio.";
 const url = "https://clipmotion.ai/";
 const ogImage = "https://clipmotion.ai/og-image.png";
 
@@ -44,5 +44,5 @@ export const Route = createFileRoute("/")({
       { type: "application/ld+json", children: JSON.stringify(softwareApplicationSchema) },
     ],
   }),
-  component: ProductMotionLandingPage,
+  component: LandingPage,
 });

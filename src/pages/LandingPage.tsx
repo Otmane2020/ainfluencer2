@@ -247,7 +247,8 @@ const LandingPage = () => {
             >
               <div className="relative rounded-2xl overflow-hidden border border-border bg-card shadow-glow">
                 <video
-                  src="https://cloud-cdn.higgsfield.ai/6a3799cd-f426-48fd-be4c-857325f13a1e/06a2e341-3f3f-40cc-8b20-44239e74af4d.mp4"
+                  src="/showcase/cinematic-motion.mp4"
+                  poster="/showcase/cinematic-motion-poster.jpg"
                   className="w-full aspect-[9/16] object-cover"
                   autoPlay
                   muted

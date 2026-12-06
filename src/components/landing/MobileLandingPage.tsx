@@ -20,8 +20,8 @@ import {
   Twitter,
 } from "lucide-react";
 
-const HERO_VIDEO =
-  "https://cloud-cdn.higgsfield.ai/6a3799cd-f426-48fd-be4c-857325f13a1e/06a2e341-3f3f-40cc-8b20-44239e74af4d.mp4";
+const HERO_VIDEO = "/showcase/cinematic-motion.mp4";
+const HERO_POSTER = "/showcase/cinematic-motion-poster.jpg";
 
 const MODELS = ["Soul", "Reve", "DoP", "Kling v2.1 Pro", "Seedance"];
 
@@ -56,6 +56,13 @@ const PROOF = [
   { value: "5+", label: "SOTA models" },
   { value: "~30s", label: "Avg. render" },
   { value: "1080p", label: "HD export" },
+];
+
+const CREATIONS = [
+  { src: "/showcase/kling-cinematic.png", label: "Cinematic scene", type: "Video" },
+  { src: "/showcase/kling-jewelry.png", label: "Luxury jewelry", type: "Image" },
+  { src: "/showcase/kling-fashion.png", label: "Fashion editorial", type: "Image" },
+  { src: "/showcase/kling-stage.png", label: "Stage motion", type: "Video" },
 ];
 
 export const MobileLandingPage = () => {
@@ -111,6 +118,7 @@ export const MobileLandingPage = () => {
             <div className="relative overflow-hidden rounded-2xl border border-border bg-card shadow-glow">
               <video
                 src={HERO_VIDEO}
+                poster={HERO_POSTER}
                 className="aspect-[9/16] w-full object-cover"
                 autoPlay
                 muted
@@ -172,6 +180,47 @@ export const MobileLandingPage = () => {
             ))}
           </div>
         </motion.div>
+      </section>
+
+      {/* AI creations */}
+      <section aria-labelledby="mobile-creations-title" className="border-y border-border/50 bg-muted/20 py-8">
+        <div className="flex items-end justify-between px-4">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">Made with ClipMotion</p>
+            <h2 id="mobile-creations-title" className="mt-1 font-display text-xl font-bold">AI images & motion</h2>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-medium text-primary">
+            <Sparkles className="h-3 w-3" /> Examples
+          </span>
+        </div>
+        <div className="mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
+          {CREATIONS.map((creation) => (
+            <Link
+              key={creation.label}
+              to="/auth"
+              className="group w-40 shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-card/60"
+              aria-label={`Create your own ${creation.label.toLowerCase()}`}
+            >
+              <div className="relative aspect-[3/4] overflow-hidden">
+                <img
+                  src={creation.src}
+                  alt={`${creation.label} AI creation example`}
+                  className="h-full w-full object-cover transition-transform duration-500 group-active:scale-105"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-background/85 px-2 py-1 text-[9px] font-medium text-foreground backdrop-blur-sm">
+                  {creation.type === "Video" ? <Play className="h-3 w-3" /> : <ImageIcon className="h-3 w-3" />}
+                  {creation.type}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 p-3">
+                <span className="text-xs font-semibold">{creation.label}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-primary" />
+              </div>
+            </Link>
+          ))}
+        </div>
       </section>
 
       {/* Studios */}
